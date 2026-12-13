@@ -1,0 +1,60 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>RealTime Chat</title><style>body{font:16px system-ui;background:#eef2f7;color:#17263a;max-width:900px;margin:32px auto;padding:16px}section{background:white;padding:20px;margin:16px 0;border:1px solid #ccd5e0;border-radius:10px}input,button{font:inherit;padding:9px;margin:4px}button{background:#2455a4;color:white;border:0;border-radius:5px;cursor:pointer}pre{white-space:pre-wrap;background:#f2f5f9;padding:12px}#messages{height:150px;overflow:auto}small{color:#53647a}</style><h1>RealTime Chat</h1><p>Asynchroniczność, zadania w tle i WebSockets • FastAPI</p><section><h2>1. WebSocket – czat</h2><p id="status">Łączenie...</p><input id="name" placeholder="Nazwa" value="Gość"><pre id="messages"></pre><form id="chat"><input id="msg" placeholder="Wiadomość" required><button>Wyślij</button></form></section><section><h2>2. SSE – powiadomienia</h2><p id="event">Oczekiwanie...</p><small id="sseStatus">Łączenie z serwerem...</small></section><section><h2>3. BackgroundTasks</h2><input id="log" value="Przykładowe zadanie"><button id="save">Zapisz w tle</button><button id="refresh">Odczytaj historię</button><pre id="result"></pre><pre id="history"></pre></section><section><h2>4. Test współbieżności</h2><p>Test wykonuje równoczesne żądania wewnątrz aplikacji. Każde symuluje 1 sekundę oczekiwania na I/O.</p><select id="count">
+        <option value="6">6 żądań</option>
+        <option value="20">20 żądań</option>
+        <option value="40">40 żądań</option>
+        <option value="80">80 żądań</option>
+    </select>
+    <button id="bench">Porównaj sync / async / blocking</button><pre id="times"></pre><small>Pomiar wewnętrzny ASGITransport – bez narzutu sieciowego. Blocking testowany tylko dla 6 żądań.</small></section><a href="/docs">Swagger UI – dokumentacja API</a><script>
+const $=id=>document.getElementById(id);const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');ws.onopen=()=>$('status').textContent='Połączono';ws.onclose=()=>$('status').textContent='Rozłączono';ws.onmessage=e=>{$('messages').textContent+=e.data+'\n';$('messages').scrollTop=$('messages').scrollHeight};$('chat').onsubmit=e=>{e.preventDefault();if(ws.readyState===1){ws.send($('name').value+': '+$('msg').value);$('msg').value=''}};const events=new EventSource('/events');
+    events.onopen=()=>{
+        $('sseStatus').textContent='Połączono z SSE';
+    };
+    events.onmessage=e=>{
+        $('event').textContent=e.data;
+        $('sseStatus').textContent='Odebrano zdarzenie';
+    };
+    events.onerror=()=>{
+        $('sseStatus').textContent='Ponowne łączenie...';
+    };
+    $('save').onclick=async()=>{const t=performance.now();const r=await fetch('/log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:$('log').value})});$('result').textContent='HTTP '+r.status+' po '+Math.round(performance.now()-t)+' ms. Zapis nastąpi po ok. 3 s.'};$('refresh').onclick=async()=>{$('history').textContent=(await (await fetch('/history')).json()).history};
+$('bench').onclick=async()=>{
+    $('bench').disabled=true;
+    $('times').textContent='Trwa wykonywanie testu...';
+
+    try {
+        const count=$('count').value;
+        const response=await fetch('/benchmark?count='+count);
+        const data=await response.json();
+
+        if(data.error) throw new Error(data.error);
+
+        $('times').textContent='';
+
+        const max=Math.max(...Object.values(data.results));
+
+        for(const [mode,seconds] of Object.entries(data.results)){
+            const row=document.createElement('div');
+
+            row.textContent=mode+' ('+count+
+                ' żądań): '+seconds.toFixed(2)+' s';
+
+            const bar=document.createElement('div');
+            bar.style.height='18px';
+            bar.style.margin='6px 0 16px';
+            bar.style.borderRadius='4px';
+            bar.style.width=(seconds/max*100)+'%';
+            bar.style.background={
+                sync:'#2455a4',
+                async:'#26966e',
+                blocking:'#c76b46'
+            }[mode];
+
+            $('times').append(row,bar);
+        }
+    } catch(error) {
+        $('times').textContent='Błąd: '+error.message;
+    } finally {
+        $('bench').disabled=false;
+    }
+};
+</script></html>

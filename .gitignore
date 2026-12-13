@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.bak
+*.before-fix
+*.log
+history.txt
+.env
+.env.*
