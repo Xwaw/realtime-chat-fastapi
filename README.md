@@ -100,3 +100,14 @@ przez przeglądarkę.
 Patryk Szuba
 
 Projekt akademicki.
+
+## Środowisko wykonawcze
+
+Python 3.13.1
+
+## Wykorzystanie sztucznej inteligencji
+
+Podczas realizacji projektu wykorzystano ChatGPT
+do wspomagania implementacji, debugowania,
+przygotowania dokumentacji i prezentacji.
+Aplikację uruchomiono i przetestowano na PythonAnywhere.
